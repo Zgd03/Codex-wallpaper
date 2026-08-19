@@ -4,6 +4,10 @@
 
 程序不会修改、注入或替换 Codex 的任何文件。它在运行时创建独立壁纸窗口，并通过公开的 Win32 API 调整 Codex 顶层窗口透明度；退出或异常终止时会恢复原始窗口状态。
 
+## 预览
+
+![Codex Wallpaper 预览](assets/preview.png)
+
 ## 功能
 
 - PNG 和 MP4 壁纸
@@ -57,4 +61,3 @@ $env:DOTNET_CLI_HOME = (Resolve-Path .\.tools).Path
 ```
 
 本项目针对 Windows 商店版 Codex 的包族 `OpenAI.Codex_2p2nqsd0c76g0`。如果未来应用包身份改变，程序会安全地停止绑定，而不会匹配名称相似的其他窗口。
-
