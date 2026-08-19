@@ -22,6 +22,12 @@ internal sealed class SettingsService
         return Current;
     }
 
+    public AppSettings Reload()
+    {
+        Current = Load();
+        return Current;
+    }
+
     private AppSettings Load()
     {
         try
@@ -35,4 +41,3 @@ internal sealed class SettingsService
         }
     }
 }
-

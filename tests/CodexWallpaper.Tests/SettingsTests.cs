@@ -67,4 +67,15 @@ public sealed class SettingsTests
             }
         }
     }
+
+    [TestMethod]
+    public void HostProtocolRoundTripsStatus()
+    {
+        var expected = new HostSnapshot(2, "已绑定 2 个 Codex 窗口。", false, true, false);
+        var actual = HostProtocol.Deserialize(HostProtocol.Serialize(expected));
+
+        Assert.AreEqual(expected, actual);
+        Assert.IsNull(HostProtocol.Deserialize("not-json"));
+        Assert.IsNull(HostProtocol.Deserialize(null));
+    }
 }

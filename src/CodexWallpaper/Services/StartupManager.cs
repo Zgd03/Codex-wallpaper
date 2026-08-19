@@ -24,7 +24,6 @@ internal sealed class StartupManager
 
         var executable = Environment.ProcessPath
             ?? throw new InvalidOperationException("无法确定程序路径。");
-        key.SetValue(ValueName, $"\"{executable}\" --background", RegistryValueKind.String);
+        key.SetValue(ValueName, $"\"{executable}\" --host", RegistryValueKind.String);
     }
 }
-

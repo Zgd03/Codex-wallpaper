@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Windows;
+using System.Windows.Threading;
 using CodexWallpaper.Models;
 using CodexWallpaper.Services;
 using CodexWallpaper.Views;
@@ -13,10 +13,11 @@ internal sealed class AppHost : IDisposable
     private readonly AppLogger _logger;
     private readonly SettingsService _settings;
     private readonly StartupManager _startup = new();
-    private readonly RecoveryStore _recovery;
-    private readonly WallpaperManager _manager;
     private readonly SettingsWindow _settingsWindow;
+    private readonly DispatcherTimer _statusTimer;
     private TrayService? _tray;
+    private HostSnapshot _snapshot = HostSnapshot.Starting;
+    private bool _refreshingStatus;
     private bool _exiting;
 
     public AppHost(
@@ -35,38 +36,36 @@ internal sealed class AppHost : IDisposable
             _settings.Save(_settings.Current with { LaunchAtLogin = launchAtLogin });
         }
 
-        _recovery = new RecoveryStore(AppPaths.RecoveryFile, logger);
-        _recovery.RestoreAllAndClear();
-        _manager = new WallpaperManager(application.Dispatcher, _settings.Current, _recovery, logger);
         _settingsWindow = new SettingsWindow(_settings.Current, ApplySettingsFromWindow, RestoreTemporarily);
-        _manager.StatusChanged += Manager_StatusChanged;
+        _statusTimer = new DispatcherTimer(
+            TimeSpan.FromSeconds(1),
+            DispatcherPriority.Background,
+            async (_, _) => await RefreshStatusAsync(),
+            application.Dispatcher);
     }
 
-    public void Start(bool background)
+    public void Start()
     {
-        SpawnWatchdog();
         _tray = new TrayService(
             ShowSettings,
             ToggleEnabled,
             TogglePause,
             ToggleRestore,
             ToggleStartup,
-            Quit);
+            ExitController,
+            FullyStopAndExit);
         _singleInstance.CommandReceived += OnExternalCommand;
         _singleInstance.StartServer();
-        _manager.Start();
-        _tray.Update(_settings.Current, _manager);
-        if (!background)
-        {
-            ShowSettings();
-        }
-
-        _logger.Info("Codex Wallpaper 已启动。");
+        UpdateInterface();
+        _statusTimer.Start();
+        ShowSettings();
+        _ = RefreshStatusAsync();
+        _logger.Info("控制界面已启动。");
     }
 
     public void ShowSettings() => _settingsWindow.ShowAndActivate();
 
-    public void Quit()
+    public void ExitController()
     {
         if (_exiting)
         {
@@ -74,24 +73,32 @@ internal sealed class AppHost : IDisposable
         }
 
         _exiting = true;
-        _logger.Info("正在退出并恢复 Codex 窗口。");
+        _logger.Info("控制界面已退出；后台壁纸继续运行。");
+        _statusTimer.Stop();
         _singleInstance.CommandReceived -= OnExternalCommand;
-        _manager.StatusChanged -= Manager_StatusChanged;
-        _manager.RestoreAndStop();
         _settingsWindow.CloseForExit();
         _tray?.Dispose();
         _tray = null;
         _application.Shutdown();
     }
 
+    public void FullyStopAndExit()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        HostIpcService.SendAsync("shutdown").GetAwaiter().GetResult();
+        ExitController();
+    }
+
     public void Dispose()
     {
         if (!_exiting)
         {
-            Quit();
+            ExitController();
         }
-
-        _manager.Dispose();
     }
 
     private string? ApplySettingsFromWindow(AppSettings proposed)
@@ -101,9 +108,14 @@ internal sealed class AppHost : IDisposable
             var normalized = proposed.Normalize();
             _startup.SetEnabled(normalized.LaunchAtLogin);
             normalized = _settings.Save(normalized);
-            _manager.ApplySettings(normalized);
             _settingsWindow.LoadSettings(normalized);
-            _tray?.Update(normalized, _manager);
+
+            if (!SendHostCommand("reload", true))
+            {
+                return "设置已保存，但无法启动后台壁纸宿主。";
+            }
+
+            UpdateInterface();
             return null;
         }
         catch (Exception ex)
@@ -116,35 +128,27 @@ internal sealed class AppHost : IDisposable
     private void ToggleEnabled()
     {
         var updated = _settings.Save(_settings.Current with { Enabled = !_settings.Current.Enabled });
-        _manager.ApplySettings(updated);
         _settingsWindow.LoadSettings(updated);
-        _tray?.Update(updated, _manager);
+        SendHostCommand("reload", true);
+        UpdateInterface();
     }
 
     private void TogglePause()
     {
-        _manager.SetPaused(!_manager.IsPaused);
-        _tray?.Update(_settings.Current, _manager);
+        SendHostCommand("toggle-pause", true);
+        UpdateInterface();
     }
 
     private void ToggleRestore()
     {
-        if (_manager.IsTemporarilyRestored)
-        {
-            _manager.ResumeAfterRestore();
-        }
-        else
-        {
-            RestoreTemporarily();
-        }
-
-        _tray?.Update(_settings.Current, _manager);
+        SendHostCommand("toggle-restore", true);
+        UpdateInterface();
     }
 
     private void RestoreTemporarily()
     {
-        _manager.RestoreTemporarily();
-        _tray?.Update(_settings.Current, _manager);
+        SendHostCommand("restore", true);
+        UpdateInterface();
     }
 
     private void ToggleStartup()
@@ -155,7 +159,7 @@ internal sealed class AppHost : IDisposable
             _startup.SetEnabled(enabled);
             var updated = _settings.Save(_settings.Current with { LaunchAtLogin = enabled });
             _settingsWindow.LoadSettings(updated);
-            _tray?.Update(updated, _manager);
+            UpdateInterface();
         }
         catch (Exception ex)
         {
@@ -169,48 +173,82 @@ internal sealed class AppHost : IDisposable
         }
     }
 
+    private bool SendHostCommand(string command, bool restartIfMissing)
+    {
+        var response = HostIpcService.SendAsync(command).GetAwaiter().GetResult();
+        if (response is null && restartIfMissing)
+        {
+            if (!HostIpcService.EnsureHostRunningAsync().GetAwaiter().GetResult())
+            {
+                return false;
+            }
+
+            response = HostIpcService.SendAsync(command).GetAwaiter().GetResult();
+        }
+
+        var snapshot = HostProtocol.Deserialize(response);
+        if (snapshot is null)
+        {
+            return false;
+        }
+
+        _snapshot = snapshot;
+        return true;
+    }
+
+    private async Task RefreshStatusAsync()
+    {
+        if (_refreshingStatus || _exiting)
+        {
+            return;
+        }
+
+        _refreshingStatus = true;
+        try
+        {
+            var response = await HostIpcService.SendAsync("status");
+            var snapshot = HostProtocol.Deserialize(response);
+            _snapshot = snapshot ?? new HostSnapshot(
+                0,
+                "后台壁纸宿主未运行。应用设置时会自动重新启动。",
+                true,
+                false,
+                false);
+            UpdateInterface();
+        }
+        finally
+        {
+            _refreshingStatus = false;
+        }
+    }
+
+    private void UpdateInterface()
+    {
+        var status = new WallpaperStatus(_snapshot.BoundWindows, _snapshot.Message, _snapshot.IsError);
+        _settingsWindow.SetStatus(status);
+        _tray?.Update(
+            _settings.Current,
+            _snapshot.IsPaused,
+            _snapshot.IsTemporarilyRestored,
+            status);
+    }
+
     private void OnExternalCommand(string command)
     {
         _application.Dispatcher.BeginInvoke(() =>
         {
-            if (string.Equals(command, "shutdown", StringComparison.OrdinalIgnoreCase))
+            switch (command.Trim().ToLowerInvariant())
             {
-                Quit();
-            }
-            else
-            {
-                ShowSettings();
+                case "quit":
+                    ExitController();
+                    break;
+                case "shutdown":
+                    FullyStopAndExit();
+                    break;
+                default:
+                    ShowSettings();
+                    break;
             }
         });
     }
-
-    private void Manager_StatusChanged(object? sender, WallpaperStatus status)
-    {
-        _settingsWindow.SetStatus(status);
-        _tray?.Update(_settings.Current, _manager, status);
-    }
-
-    private void SpawnWatchdog()
-    {
-        try
-        {
-            var executable = Environment.ProcessPath
-                ?? throw new InvalidOperationException("无法确定程序路径。");
-            var startInfo = new ProcessStartInfo(executable)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WorkingDirectory = AppContext.BaseDirectory
-            };
-            startInfo.ArgumentList.Add("--watchdog");
-            startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
-            startInfo.ArgumentList.Add(AppPaths.RecoveryFile);
-            Process.Start(startInfo);
-        }
-        catch (Exception ex)
-        {
-            _logger.Error("watchdog 启动失败；正常退出时仍会恢复窗口。", ex);
-        }
-    }
 }
-

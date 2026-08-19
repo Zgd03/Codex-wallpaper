@@ -13,7 +13,7 @@ SetCompressor /SOLID lzma
 
 !define APP_NAME "Codex Wallpaper"
 !define APP_EXE "CodexWallpaper.exe"
-!define APP_VERSION "0.1.0"
+!define APP_VERSION "0.2.0"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\CodexWallpaper"
 
 Name "${APP_NAME}"
@@ -67,6 +67,10 @@ FunctionEnd
 Section "安装" SecInstall
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  IfFileExists "$INSTDIR\${APP_EXE}" 0 install_files
+    ExecWait '$\"$INSTDIR\${APP_EXE}$\" --shutdown'
+    Sleep 1000
+install_files:
   File /oname=${APP_EXE} "${PUBLISH_DIR}\${APP_EXE}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -88,7 +92,7 @@ Section "Uninstall"
   SetShellVarContext current
   IfFileExists "$INSTDIR\${APP_EXE}" 0 +2
     ExecWait '$\"$INSTDIR\${APP_EXE}$\" --shutdown'
-  Sleep 500
+  Sleep 1000
 
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\Uninstall.exe"
@@ -97,4 +101,5 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\Codex Wallpaper\卸载 Codex Wallpaper.lnk"
   RMDir "$SMPROGRAMS\Codex Wallpaper"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CodexWallpaper"
 SectionEnd

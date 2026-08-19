@@ -17,7 +17,8 @@ internal sealed class TrayService : IDisposable
         Action togglePause,
         Action toggleRestore,
         Action toggleStartup,
-        Action exit)
+        Action exitController,
+        Action fullyStopAndExit)
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("打开设置", null, (_, _) => showSettings());
@@ -31,7 +32,8 @@ internal sealed class TrayService : IDisposable
         menu.Items.Add(_restoreItem);
         menu.Items.Add(_startupItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("退出", null, (_, _) => exit());
+        menu.Items.Add("退出控制界面（壁纸继续）", null, (_, _) => exitController());
+        menu.Items.Add("完全停止壁纸并退出", null, (_, _) => fullyStopAndExit());
 
         _icon = new Forms.NotifyIcon
         {
@@ -43,11 +45,15 @@ internal sealed class TrayService : IDisposable
         _icon.DoubleClick += (_, _) => showSettings();
     }
 
-    public void Update(AppSettings settings, WallpaperManager manager, WallpaperStatus? status = null)
+    public void Update(
+        AppSettings settings,
+        bool isPaused,
+        bool isTemporarilyRestored,
+        WallpaperStatus? status = null)
     {
         _enabledItem.Checked = settings.Enabled;
-        _pauseItem.Checked = manager.IsPaused;
-        _restoreItem.Text = manager.IsTemporarilyRestored ? "重新应用壁纸" : "立即恢复 Codex";
+        _pauseItem.Checked = isPaused;
+        _restoreItem.Text = isTemporarilyRestored ? "重新应用壁纸" : "立即恢复 Codex";
         _startupItem.Checked = settings.LaunchAtLogin;
         if (status is not null)
         {
@@ -62,4 +68,3 @@ internal sealed class TrayService : IDisposable
         _icon.Dispose();
     }
 }
-
