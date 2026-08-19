@@ -1,0 +1,26 @@
+<Window x:Class="CodexWallpaper.Views.WallpaperWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        Background="Black"
+        Left="-32000"
+        Top="-32000"
+        Width="1"
+        Height="1">
+    <Grid Background="Black" ClipToBounds="True">
+        <Image x:Name="WallpaperImage"
+               Visibility="Collapsed"
+               Stretch="UniformToFill" />
+        <MediaElement x:Name="WallpaperVideo"
+                      Visibility="Collapsed"
+                      LoadedBehavior="Manual"
+                      UnloadedBehavior="Manual"
+                      ScrubbingEnabled="False"
+                      Stretch="UniformToFill" />
+    </Grid>
+</Window>

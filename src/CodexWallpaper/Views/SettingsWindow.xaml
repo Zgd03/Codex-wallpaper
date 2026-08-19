@@ -1,0 +1,121 @@
+<Window x:Class="CodexWallpaper.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="Codex Wallpaper"
+        Width="720"
+        Height="760"
+        MinWidth="620"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="#F5F5F7"
+        FontFamily="Segoe UI, Microsoft YaHei UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28">
+                <TextBlock Text="Codex Wallpaper"
+                           FontSize="28"
+                           FontWeight="SemiBold" />
+                <TextBlock Margin="0,6,0,22"
+                           Foreground="#666666"
+                           Text="独立运行，不修改 Codex 安装文件。" />
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="壁纸文件" FontSize="16" FontWeight="SemiBold" />
+                        <Grid Margin="0,12,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="MediaPathBox"
+                                     IsReadOnly="True"
+                                     VerticalContentAlignment="Center"
+                                     Padding="8" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" Padding="14,8" Content="选择…" Click="Browse_Click" />
+                            <Button Grid.Column="2" Margin="8,0,0,0" Padding="14,8" Content="清除" Click="Clear_Click" />
+                        </Grid>
+                        <Border Height="220" Background="#111111" CornerRadius="8" ClipToBounds="True">
+                            <Grid>
+                                <TextBlock x:Name="PreviewPlaceholder"
+                                           Foreground="#A0A0A0"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Text="选择 PNG 或 MP4 预览" />
+                                <Image x:Name="PreviewImage" Visibility="Collapsed" Stretch="UniformToFill" />
+                                <MediaElement x:Name="PreviewVideo"
+                                              Visibility="Collapsed"
+                                              LoadedBehavior="Manual"
+                                              UnloadedBehavior="Manual"
+                                              IsMuted="True"
+                                              Stretch="UniformToFill" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,14">
+                    <StackPanel>
+                        <CheckBox x:Name="EnabledCheckBox" Content="启用壁纸" FontSize="16" FontWeight="SemiBold" />
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="58" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" Text="Codex 不透明度" />
+                            <Slider x:Name="OpacitySlider"
+                                    Grid.Column="1"
+                                    Minimum="65"
+                                    Maximum="95"
+                                    TickFrequency="1"
+                                    ValueChanged="OpacitySlider_ValueChanged" />
+                            <TextBlock x:Name="OpacityValueText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        </Grid>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock VerticalAlignment="Center" Text="填充方式" />
+                            <ComboBox x:Name="FitComboBox" Grid.Column="1" Padding="8,5">
+                                <ComboBoxItem Tag="Cover" Content="覆盖（裁剪边缘）" />
+                                <ComboBoxItem Tag="Contain" Content="完整显示（可能留边）" />
+                                <ComboBoxItem Tag="Fill" Content="拉伸填满" />
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="12" Padding="18" Margin="0,0,0,14">
+                    <StackPanel>
+                        <TextBlock Text="动态壁纸" FontSize="16" FontWeight="SemiBold" />
+                        <WrapPanel Margin="0,14,0,0">
+                            <CheckBox x:Name="MutedCheckBox" Margin="0,0,24,10" Content="静音" />
+                            <CheckBox x:Name="LoopCheckBox" Margin="0,0,24,10" Content="循环播放" />
+                            <CheckBox x:Name="PauseUnfocusedCheckBox" Margin="0,0,24,10" Content="Codex 非前台时暂停" />
+                        </WrapPanel>
+                        <CheckBox x:Name="LaunchAtLoginCheckBox" Margin="0,8,0,0" Content="登录 Windows 后在后台启动" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="StatusBorder" Background="#EAF2FF" CornerRadius="10" Padding="14">
+                    <TextBlock x:Name="StatusText" Text="正在初始化…" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#DDDDDD" BorderThickness="0,1,0,0" Padding="18">
+            <DockPanel LastChildFill="False">
+                <Button DockPanel.Dock="Left" Padding="16,9" Content="立即恢复 Codex" Click="Restore_Click" />
+                <Button DockPanel.Dock="Right" Padding="22,9" Margin="10,0,0,0" Content="应用设置" IsDefault="True" Click="Apply_Click" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
